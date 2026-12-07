@@ -777,13 +777,45 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
   // =========================================================================
   // VIEW 3: YEAR VIEW
   // =========================================================================
+  function getPopulatedYears() {
+    return [...new Set(getPopulatedKeys().map((k) => Number(k.slice(0, 4))))]
+      .sort((a, b) => b - a);
+  }
+
   function renderYearView() {
+    const years = getPopulatedYears();
+    const controlsWrap = els.yearSelect.closest('.view-controls');
+
+    if (years.length === 0) {
+      els.yearViewTitle.textContent = 'Przegląd roczny';
+      if (controlsWrap) controlsWrap.classList.add('hidden');
+      els.yearPillsRow.innerHTML = '';
+      els.yearStatsBar.innerHTML = '';
+      els.yearMonthsGrid.innerHTML = `
+        <div class="empty-state-soft" style="grid-column: 1 / -1;">
+          <p>Nie masz jeszcze żadnych zapisanych dni. Gdy dodasz pierwszy wpis, pojawi się tutaj podsumowanie roku i aktywnych miesięcy.</p>
+          <button type="button" class="btn-outline-sm" id="year-go-today-btn">Przejdź do dzisiejszej kartki</button>
+        </div>
+      `;
+      const btn = document.getElementById('year-go-today-btn');
+      if (btn) btn.addEventListener('click', () => openDay(getTodayKey()));
+      return;
+    }
+
+    if (controlsWrap) controlsWrap.classList.remove('hidden');
+
+    if (!years.includes(state.yearViewYear)) {
+      state.yearViewYear = years[0];
+    }
     const y = state.yearViewYear;
+    const currentIdx = years.indexOf(y);
+
     els.yearViewTitle.textContent = `Rok ${y}`;
 
-    const years = getAvailableYears();
-    if (!years.includes(y)) years.push(y);
-    years.sort((a, b) => b - a);
+    els.yearPrevBtn.disabled = currentIdx >= years.length - 1;
+    els.yearNextBtn.disabled = currentIdx <= 0;
+    els.yearPrevBtn.style.opacity = els.yearPrevBtn.disabled ? '0.35' : '';
+    els.yearNextBtn.style.opacity = els.yearNextBtn.disabled ? '0.35' : '';
 
     els.yearSelect.innerHTML = years.map((yr) =>
       `<option value="${yr}" ${yr === y ? 'selected' : ''}>${yr}</option>`
@@ -831,11 +863,13 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
         dotsHtml += `<span class="${dotClasses.join(' ')}" title="${d} ${MONTHS_GEN[m]} ${y}"></span>`;
       }
 
+      if (count === 0) continue;
+
       gridHtml += `
         <button type="button" class="year-month-card" data-open-month="${y}-${m}">
           <div class="year-month-header">
             <span class="year-month-name">${MONTHS_NOM[m]}</span>
-            <span class="year-month-count ${count > 0 ? 'has-some' : ''}">${pluralizeDays(count)}</span>
+            <span class="year-month-count has-some">${pluralizeDays(count)}</span>
           </div>
           <div class="year-dot-matrix">${dotsHtml}</div>
         </button>
@@ -1356,12 +1390,20 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
 
     // Year view controls
     els.yearPrevBtn.addEventListener('click', () => {
-      state.yearViewYear--;
-      renderYearView();
+      const years = getPopulatedYears();
+      const idx = years.indexOf(state.yearViewYear);
+      if (idx !== -1 && idx < years.length - 1) {
+        state.yearViewYear = years[idx + 1];
+        renderYearView();
+      }
     });
     els.yearNextBtn.addEventListener('click', () => {
-      state.yearViewYear++;
-      renderYearView();
+      const years = getPopulatedYears();
+      const idx = years.indexOf(state.yearViewYear);
+      if (idx > 0) {
+        state.yearViewYear = years[idx - 1];
+        renderYearView();
+      }
     });
     els.yearSelect.addEventListener('change', (e) => {
       state.yearViewYear = Number(e.target.value);
