@@ -8,30 +8,31 @@ import {
   sendPasswordResetEmail,
   signOut
 } from './firebase-client.js';
+import {
+  DEFAULT_HABITS,
+  MOODS,
+  MONTHS_NOM,
+  MONTHS_GEN,
+  MONTHS_LOC,
+  toDateKey,
+  parseDateKey,
+  addDays,
+  formatFullDatePl,
+  formatShortDatePl,
+  getRelativeLabel as computeRelativeLabel,
+  isEntryPopulated,
+  pluralizeDays,
+  escapeHtml,
+  getPopulatedKeys as computePopulatedKeys,
+  getPopulatedYears as computePopulatedYears,
+  calculateStreak,
+  filterArchiveKeys
+} from './utils.js';
 
 // =========================================================================
 // Constants & Legacy LocalStorage Key (for one-time cloud migration)
 // =========================================================================
 const LEGACY_STORAGE_KEY = 'habits40_data_v1';
-
-  const DEFAULT_HABITS = [
-    'Spacer',
-    'Woda',
-    'Ruch / ćwiczenia',
-    'Czytanie',
-    'Chwila dla siebie',
-    'Zdrowy posiłek',
-    'Dobry sen'
-  ];
-
-  const MOODS = [
-    { id: 'spokojna', label: 'Spokojna', icon: '🌿' },
-    { id: 'energia', label: 'Z energią', icon: '✨' },
-    { id: 'wdzieczna', label: 'Wdzięczna', icon: '🤍' },
-    { id: 'radosna', label: 'Radosna', icon: '☀️' },
-    { id: 'zamyslona', label: 'Zamyślona', icon: '🌙' },
-    { id: 'zmeczona', label: 'Zmęczona', icon: '🍵' }
-  ];
 
   const QUOTES = [
     'Nie musisz dziś robić wszystkiego — wystarczy jeden mały krok, który służy Tobie.',
@@ -42,25 +43,6 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
     'Twoje tempo jest właściwe. Najważniejsze, że wracasz do siebie każdego dnia.',
     'Małe, powtarzalne rytuały mają większą moc niż wielkie, jednorazowe postanowienia.',
     'Zatrzymaj się na chwilę i zauważ, jak wiele już dziś dla siebie zrobiłaś.'
-  ];
-
-  const MONTHS_NOM = [
-    'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec',
-    'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'
-  ];
-
-  const MONTHS_GEN = [
-    'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca',
-    'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'
-  ];
-
-  const MONTHS_LOC = [
-    'styczniu', 'lutym', 'marcu', 'kwietniu', 'maju', 'czerwcu',
-    'lipcu', 'sierpniu', 'wrześniu', 'październiku', 'listopadzie', 'grudniu'
-  ];
-
-  const WEEKDAYS_PL = [
-    'Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'
   ];
 
   /**
@@ -91,68 +73,14 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
   };
 
   // =========================================================================
-  // Date Utilities
+  // Date Utilities (wrapping pure helpers from utils.js)
   // =========================================================================
-  function toDateKey(date) {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-
-  function parseDateKey(key) {
-    const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d);
-  }
-
   function getTodayKey() {
     return toDateKey(new Date());
   }
 
-  function addDays(dateKey, delta) {
-    const d = parseDateKey(dateKey);
-    d.setDate(d.getDate() + delta);
-    return toDateKey(d);
-  }
-
-  function formatFullDatePl(dateKey) {
-    const d = parseDateKey(dateKey);
-    const weekday = WEEKDAYS_PL[d.getDay()];
-    return `${weekday}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`;
-  }
-
-  function formatShortDatePl(dateKey) {
-    const d = parseDateKey(dateKey);
-    return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
-  }
-
   function getRelativeLabel(dateKey) {
-    const today = getTodayKey();
-    if (dateKey === today) return { text: 'Dzisiaj', cls: '' };
-    if (dateKey === addDays(today, -1)) return { text: 'Wczoraj', cls: 'past' };
-    if (dateKey === addDays(today, 1)) return { text: 'Jutro', cls: 'future' };
-    if (dateKey < today) return { text: 'Wspomnienie', cls: 'past' };
-    return { text: 'Planowany dzień', cls: 'future' };
-  }
-
-  function isEntryPopulated(entry) {
-    if (!entry) return false;
-    return Boolean(
-      (entry.text && entry.text.trim().length > 0) ||
-      (entry.highlight && entry.highlight.trim().length > 0) ||
-      entry.mood ||
-      (Array.isArray(entry.habits) && entry.habits.length > 0)
-    );
-  }
-
-  function pluralizeDays(n) {
-    if (n === 1) return '1 wpis';
-    const mod10 = n % 10;
-    const mod100 = n % 100;
-    if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
-      return `${n} wpisy`;
-    }
-    return `${n} wpisów`;
+    return computeRelativeLabel(dateKey, getTodayKey());
   }
 
   // =========================================================================
@@ -307,18 +235,8 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
     }, 2800);
   }
 
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
   function getPopulatedKeys() {
-    return Object.keys(data.entries)
-      .filter((k) => isEntryPopulated(data.entries[k]))
-      .sort((a, b) => b.localeCompare(a));
+    return computePopulatedKeys(data.entries);
   }
 
   function getAvailableYears() {
@@ -449,17 +367,7 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
     const currentMonthPrefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
     const monthCount = populated.filter((k) => k.startsWith(currentMonthPrefix)).length;
 
-    // Calculate streak ending today or yesterday
-    const set = new Set(populated);
-    let streak = 0;
-    let cursor = getTodayKey();
-    if (!set.has(cursor)) {
-      cursor = addDays(cursor, -1);
-    }
-    while (set.has(cursor)) {
-      streak++;
-      cursor = addDays(cursor, -1);
-    }
+    const streak = calculateStreak(data.entries, getTodayKey());
 
     els.statMonthCount.textContent = monthCount;
     els.statStreak.textContent = streak;
@@ -778,8 +686,7 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
   // VIEW 3: YEAR VIEW
   // =========================================================================
   function getPopulatedYears() {
-    return [...new Set(getPopulatedKeys().map((k) => Number(k.slice(0, 4))))]
-      .sort((a, b) => b - a);
+    return computePopulatedYears(data.entries);
   }
 
   function renderYearView() {
@@ -926,22 +833,11 @@ const LEGACY_STORAGE_KEY = 'habits40_data_v1';
     const moodFilter = els.archiveMoodFilter.value;
     const habitFilter = els.archiveHabitFilter.value;
 
-    const keys = allPopulated.filter((key) => {
-      const entry = data.entries[key];
-      if (yearFilter !== 'all' && !key.startsWith(yearFilter)) return false;
-      if (moodFilter !== 'all' && entry.mood !== moodFilter) return false;
-      if (habitFilter !== 'all' && !(entry.habits || []).includes(habitFilter)) return false;
-      if (query) {
-        const haystack = [
-          entry.text || '',
-          entry.highlight || '',
-          ...(entry.habits || []),
-          formatFullDatePl(key),
-          key
-        ].join(' ').toLowerCase();
-        if (!haystack.includes(query)) return false;
-      }
-      return true;
+    const keys = filterArchiveKeys(data.entries, {
+      query,
+      year: yearFilter,
+      mood: moodFilter,
+      habit: habitFilter
     });
 
     if (keys.length === 0) {

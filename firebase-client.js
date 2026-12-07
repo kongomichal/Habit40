@@ -164,3 +164,4 @@ export const CloudStore = {
     await this.saveCustomHabits(uid, defaultHabits);
   }
 };
+

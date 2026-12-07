@@ -1,8 +1,9 @@
-const CACHE_NAME = 'habits40-shell-v1';
+const CACHE_NAME = 'habits40-shell-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
+  './utils.js',
   './app.js',
   './firebase-client.js',
   './manifest.json',
@@ -51,3 +52,4 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
   );
 });
+
