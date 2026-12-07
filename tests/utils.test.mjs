@@ -125,3 +125,4 @@ test('filterArchiveKeys filters by search query, year, mood, and habit', () => {
   assert.deepEqual(filterArchiveKeys(entries, { habit: 'Czytanie' }), ['2025-11-22']);
   assert.deepEqual(filterArchiveKeys(entries, { year: '2026', mood: 'energia' }), []);
 });
+

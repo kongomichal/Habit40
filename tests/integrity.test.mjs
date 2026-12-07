@@ -84,3 +84,4 @@ test('styles.css has balanced braces and mobile responsive breakpoints', () => {
   assert.match(css, /\.mobile-bottom-nav/);
   assert.match(css, /\.auth-screen/);
 });
+
