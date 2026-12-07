@@ -17,7 +17,62 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Initial Auth Loading Screen -->
+  <div class="auth-loading-screen" id="auth-loading-screen">
+    <div class="auth-loading-inner">
+      <div class="brand-mark auth-brand-mark">
+        <img src="icon.png" alt="Ikona Habits40" />
+      </div>
+      <div class="loading-spinner" aria-hidden="true"></div>
+      <p class="auth-loading-text">Ładowanie Twojego dziennika...</p>
+    </div>
+  </div>
+
+  <!-- Auth Screen (Login / Register / Password Reset) -->
+  <div class="auth-screen hidden" id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark auth-brand-mark">
+          <img src="icon.png" alt="Ikona Habits40" />
+        </div>
+        <h1 class="brand-name auth-title">Habits40</h1>
+        <p class="auth-subtitle">Twój prywatny, codzienny dziennik nawyków — zsynchronizowany między telefonem i komputerem.</p>
+      </div>
+
+      <div class="auth-tabs" id="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-mode="login" role="tab" aria-selected="true">Zaloguj się</button>
+        <button type="button" class="auth-tab" data-auth-mode="register" role="tab" aria-selected="false">Załóż konto</button>
+      </div>
+
+      <form class="auth-form" id="auth-form" novalidate>
+        <div class="auth-field">
+          <label class="field-label-sm" for="auth-email">Adres e-mail</label>
+          <input type="email" id="auth-email" class="journal-input" placeholder="twoj@email.pl" autocomplete="email" required />
+        </div>
+
+        <div class="auth-field" id="auth-password-wrap">
+          <label class="field-label-sm" for="auth-password">Hasło</label>
+          <input type="password" id="auth-password" class="journal-input" placeholder="Minimum 6 znaków" autocomplete="current-password" required />
+        </div>
+
+        <div class="auth-field hidden" id="auth-password-confirm-wrap">
+          <label class="field-label-sm" for="auth-password-confirm">Powtórz hasło</label>
+          <input type="password" id="auth-password-confirm" class="journal-input" placeholder="Wpisz hasło ponownie" autocomplete="new-password" />
+        </div>
+
+        <p class="auth-message hidden" id="auth-message" role="alert"></p>
+
+        <button type="submit" class="btn-primary auth-submit-btn" id="auth-submit-btn">Zaloguj się</button>
+      </form>
+
+      <div class="auth-footer-links">
+        <button type="button" class="btn-link-sm" id="auth-forgot-btn">Nie pamiętasz hasła?</button>
+        <button type="button" class="btn-link-sm hidden" id="auth-back-login-btn">← Wróć do logowania</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="app-shell">
     <!-- Mobile Top Bar -->
     <header class="mobile-header">
       <button class="icon-btn" id="mobile-menu-btn" aria-label="Otwórz menu">
@@ -115,6 +170,20 @@
       </div>
 
       <div class="sidebar-footer">
+        <div class="account-card" id="account-card">
+          <div class="account-avatar" id="account-avatar" aria-hidden="true">H</div>
+          <div class="account-info">
+            <span class="account-email" id="account-email">konto@email.pl</span>
+            <span class="account-sync-status" id="account-sync-status">● Chmura aktywna</span>
+          </div>
+          <button class="icon-btn" id="logout-btn" type="button" title="Wyloguj się" aria-label="Wyloguj się">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+          </button>
+        </div>
         <button class="btn-subtle full-width" id="open-backup-btn">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -394,7 +463,7 @@
         <button class="icon-btn" id="close-backup-modal" aria-label="Zamknij okno">✕</button>
       </div>
       <p class="modal-desc">
-        Wszystkie Twoje wpisy są przechowywane prywatnie w przeglądarce na tym urządzeniu. Możesz w każdej chwili zapisać kopię zapasową do pliku lub wczytać ją później.
+        Wszystkie Twoje wpisy są bezpiecznie zapisywane na Twoim koncie w chmurze Firebase i automatycznie synchronizowane między telefonem i komputerem. Dodatkowo możesz w każdej chwili pobrać kopię zapasową do pliku JSON.
       </p>
 
       <div class="modal-actions-list">
@@ -439,7 +508,7 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
 

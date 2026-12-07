@@ -1,10 +1,18 @@
-(() => {
-  'use strict';
+import {
+  auth,
+  CloudStore,
+  translateAuthError,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut
+} from './firebase-client.js';
 
-  // =========================================================================
-  // Storage Layer (localStorage now — structured for easy Firebase swap later)
-  // =========================================================================
-  const STORAGE_KEY = 'habits40_data_v1';
+// =========================================================================
+// Constants & Legacy LocalStorage Key (for one-time cloud migration)
+// =========================================================================
+const LEGACY_STORAGE_KEY = 'habits40_data_v1';
 
   const DEFAULT_HABITS = [
     'Spacer',
@@ -56,36 +64,28 @@
   ];
 
   /**
-   * LocalStorageAdapter — clean persistence interface.
-   * When migrating to Firebase Firestore, replace this adapter with a
-   * FirestoreAdapter implementing the same load() / save() contract.
+   * LegacyLocalStorage — used only to migrate any entries saved locally
+   * before the user created their Firebase cloud account.
    */
-  const StorageAdapter = {
+  const LegacyLocalStorage = {
     load() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          return { entries: {}, customHabits: [...DEFAULT_HABITS] };
-        }
+        const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (!raw) return null;
         const parsed = JSON.parse(raw);
         return {
           entries: parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {},
-          customHabits: Array.isArray(parsed.customHabits) && parsed.customHabits.length > 0
-            ? parsed.customHabits
-            : [...DEFAULT_HABITS]
+          customHabits: Array.isArray(parsed.customHabits) ? parsed.customHabits : []
         };
-      } catch (err) {
-        console.error('Błąd odczytu danych:', err);
-        return { entries: {}, customHabits: [...DEFAULT_HABITS] };
+      } catch {
+        return null;
       }
     },
-
-    save(data) {
+    clear() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      } catch (err) {
-        console.error('Błąd zapisu danych:', err);
-        showToast('Nie udało się zapisać danych w przeglądarce.');
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      } catch {
+        // ignore
       }
     }
   };
@@ -158,10 +158,15 @@
   // =========================================================================
   // App State
   // =========================================================================
-  const data = StorageAdapter.load();
+  const data = {
+    entries: {},
+    customHabits: [...DEFAULT_HABITS]
+  };
   const todayDate = new Date();
 
   const state = {
+    currentUser: null,
+    authMode: 'login',
     activeView: 'day',
     selectedDate: getTodayKey(),
     miniCalYear: todayDate.getFullYear(),
@@ -180,6 +185,27 @@
   // DOM References
   // =========================================================================
   const els = {
+    // Auth & App Shell
+    authLoadingScreen: document.getElementById('auth-loading-screen'),
+    authScreen: document.getElementById('auth-screen'),
+    appShell: document.getElementById('app-shell'),
+    authTabs: document.getElementById('auth-tabs'),
+    authTabBtns: document.querySelectorAll('.auth-tab'),
+    authForm: document.getElementById('auth-form'),
+    authEmail: document.getElementById('auth-email'),
+    authPasswordWrap: document.getElementById('auth-password-wrap'),
+    authPassword: document.getElementById('auth-password'),
+    authPasswordConfirmWrap: document.getElementById('auth-password-confirm-wrap'),
+    authPasswordConfirm: document.getElementById('auth-password-confirm'),
+    authMessage: document.getElementById('auth-message'),
+    authSubmitBtn: document.getElementById('auth-submit-btn'),
+    authForgotBtn: document.getElementById('auth-forgot-btn'),
+    authBackLoginBtn: document.getElementById('auth-back-login-btn'),
+    accountAvatar: document.getElementById('account-avatar'),
+    accountEmail: document.getElementById('account-email'),
+    accountSyncStatus: document.getElementById('account-sync-status'),
+    logoutBtn: document.getElementById('logout-btn'),
+
     sidebar: document.getElementById('sidebar'),
     sidebarBackdrop: document.getElementById('sidebar-backdrop'),
     sidebarCloseBtn: document.getElementById('sidebar-close-btn'),
@@ -307,6 +333,61 @@
 
   function getMoodById(id) {
     return MOODS.find((m) => m.id === id) || null;
+  }
+
+  // =========================================================================
+  // Cloud Sync Helpers
+  // =========================================================================
+  function setSyncStatus(mode) {
+    if (!els.accountSyncStatus) return;
+    els.accountSyncStatus.classList.remove('syncing', 'error');
+    if (mode === 'syncing') {
+      els.accountSyncStatus.textContent = '● Zapisywanie...';
+      els.accountSyncStatus.classList.add('syncing');
+    } else if (mode === 'error') {
+      els.accountSyncStatus.textContent = '● Błąd synchronizacji';
+      els.accountSyncStatus.classList.add('error');
+    } else {
+      els.accountSyncStatus.textContent = '● Chmura aktywna';
+    }
+  }
+
+  async function syncSaveEntry(dateKey, entry) {
+    if (!state.currentUser) return;
+    setSyncStatus('syncing');
+    try {
+      await CloudStore.saveEntry(state.currentUser.uid, dateKey, entry);
+      setSyncStatus('ok');
+    } catch (err) {
+      console.error('Błąd zapisu wpisu w chmurze:', err);
+      setSyncStatus('error');
+      showToast('Nie udało się zsynchronizować wpisu z chmurą.');
+    }
+  }
+
+  async function syncDeleteEntry(dateKey) {
+    if (!state.currentUser) return;
+    setSyncStatus('syncing');
+    try {
+      await CloudStore.deleteEntry(state.currentUser.uid, dateKey);
+      setSyncStatus('ok');
+    } catch (err) {
+      console.error('Błąd usuwania wpisu w chmurze:', err);
+      setSyncStatus('error');
+      showToast('Nie udało się usunąć wpisu z chmury.');
+    }
+  }
+
+  async function syncSaveHabits() {
+    if (!state.currentUser) return;
+    setSyncStatus('syncing');
+    try {
+      await CloudStore.saveCustomHabits(state.currentUser.uid, data.customHabits);
+      setSyncStatus('ok');
+    } catch (err) {
+      console.error('Błąd zapisu nawyków w chmurze:', err);
+      setSyncStatus('error');
+    }
   }
 
   // =========================================================================
@@ -538,20 +619,21 @@
       const mm = String(now.getMinutes()).padStart(2, '0');
       els.saveStatus.textContent = `Zapisano o ${hh}:${mm}`;
       els.saveStatus.className = 'save-status saved';
+      syncSaveEntry(key, next);
     } else {
       delete data.entries[key];
       els.deleteEntryBtn.classList.add('hidden');
       els.saveStatus.textContent = 'Nowa kartka dnia';
       els.saveStatus.className = 'save-status';
+      syncDeleteEntry(key);
     }
 
-    StorageAdapter.save(data);
     renderStats();
     renderMiniCalendar();
     renderRecentCards();
 
     if (showNotification) {
-      showToast('Wpis został zapisany');
+      showToast('Wpis został zapisany w chmurze');
     }
   }
 
@@ -946,30 +1028,42 @@
 
   function importBackup(file) {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const parsed = JSON.parse(reader.result);
         if (!parsed || typeof parsed.entries !== 'object') {
           throw new Error('Nieprawidłowy format pliku');
         }
-        data.entries = { ...data.entries, ...parsed.entries };
+        const importedEntries = {};
+        Object.entries(parsed.entries).forEach(([k, v]) => {
+          if (isEntryPopulated(v)) {
+            data.entries[k] = v;
+            importedEntries[k] = v;
+          }
+        });
         if (Array.isArray(parsed.customHabits)) {
           parsed.customHabits.forEach((h) => {
             if (!data.customHabits.includes(h)) data.customHabits.push(h);
           });
         }
-        StorageAdapter.save(data);
+        if (state.currentUser) {
+          setSyncStatus('syncing');
+          await CloudStore.saveMany(state.currentUser.uid, importedEntries, data.customHabits);
+          setSyncStatus('ok');
+        }
         closeModal();
         refreshAll();
-        showToast('Pomyślnie wczytano kopię zapasową');
+        showToast('Pomyślnie wczytano i zsynchronizowano kopię zapasową');
       } catch (err) {
+        console.error('Błąd importu:', err);
+        setSyncStatus('error');
         showToast('Nie udało się wczytać pliku — sprawdź format JSON.');
       }
     };
     reader.readAsText(file);
   }
 
-  function loadDemoEntries() {
+  async function loadDemoEntries() {
     const today = getTodayKey();
     const samples = [
       {
@@ -1009,31 +1103,56 @@
       }
     ];
 
+    const added = {};
     samples.forEach((s) => {
       if (!isEntryPopulated(data.entries[s.key])) {
-        data.entries[s.key] = {
+        const entry = {
           text: s.text,
           highlight: s.highlight,
           mood: s.mood,
           habits: s.habits,
           updatedAt: new Date().toISOString()
         };
+        data.entries[s.key] = entry;
+        added[s.key] = entry;
       }
     });
 
-    StorageAdapter.save(data);
+    if (state.currentUser && Object.keys(added).length > 0) {
+      setSyncStatus('syncing');
+      try {
+        await CloudStore.saveMany(state.currentUser.uid, added, data.customHabits);
+        setSyncStatus('ok');
+      } catch (err) {
+        console.error('Błąd zapisu przykładów:', err);
+        setSyncStatus('error');
+      }
+    }
+
     closeModal();
     refreshAll();
     showToast('Dodano przykładowe wpisy z 2025 i 2026 roku');
   }
 
-  function clearAllData() {
-    if (!confirm('Czy na pewno chcesz trwale usunąć wszystkie zapisane wpisy? Tej operacji nie można cofnąć.')) {
+  async function clearAllData() {
+    if (!confirm('Czy na pewno chcesz trwale usunąć wszystkie zapisane wpisy ze swojego konta? Tej operacji nie można cofnąć.')) {
       return;
     }
+    const existingKeys = Object.keys(data.entries);
     data.entries = {};
     data.customHabits = [...DEFAULT_HABITS];
-    StorageAdapter.save(data);
+    if (state.currentUser) {
+      setSyncStatus('syncing');
+      try {
+        await CloudStore.clearAllEntries(state.currentUser.uid, existingKeys, data.customHabits);
+        setSyncStatus('ok');
+      } catch (err) {
+        console.error('Błąd czyszczenia danych w chmurze:', err);
+        setSyncStatus('error');
+        showToast('Nie udało się wyczyścić wszystkich danych w chmurze.');
+        return;
+      }
+    }
     closeModal();
     refreshAll();
     showToast('Wszystkie dane zostały wyczyszczone');
@@ -1131,7 +1250,7 @@
     els.deleteEntryBtn.addEventListener('click', () => {
       if (!confirm(`Wyczyścić cały wpis z dnia ${formatShortDatePl(state.selectedDate)}?`)) return;
       delete data.entries[state.selectedDate];
-      StorageAdapter.save(data);
+      syncDeleteEntry(state.selectedDate);
       renderDayView();
       showToast('Wpis został wyczyszczony');
     });
@@ -1180,6 +1299,7 @@
       if (!val) return;
       if (!data.customHabits.includes(val)) {
         data.customHabits.push(val);
+        syncSaveHabits();
       }
       const entry = getCurrentEntry();
       const nextHabits = [...new Set([...(entry.habits || []), val])];
@@ -1277,7 +1397,7 @@
         const key = deleteBtn.dataset.deleteDate;
         if (!confirm(`Czy na pewno usunąć wpis z dnia ${formatShortDatePl(key)}?`)) return;
         delete data.entries[key];
-        StorageAdapter.save(data);
+        syncDeleteEntry(key);
         renderStats();
         renderMiniCalendar();
         renderArchiveView();
@@ -1318,12 +1438,201 @@
     });
     els.loadDemoBtn.addEventListener('click', loadDemoEntries);
     els.clearAllBtn.addEventListener('click', clearAllData);
+
+    // Auth UI events
+    els.authTabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setAuthMode(btn.dataset.authMode));
+    });
+    els.authForgotBtn.addEventListener('click', () => setAuthMode('reset'));
+    els.authBackLoginBtn.addEventListener('click', () => setAuthMode('login'));
+    els.authForm.addEventListener('submit', handleAuthSubmit);
+    els.logoutBtn.addEventListener('click', async () => {
+      closeMobileSidebar();
+      try {
+        await signOut(auth);
+        showToast('Wylogowano z konta');
+      } catch (err) {
+        console.error('Błąd wylogowania:', err);
+        showToast('Nie udało się wylogować.');
+      }
+    });
+  }
+
+  // =========================================================================
+  // Auth Screen Logic & Session Lifecycle
+  // =========================================================================
+  function showAuthMessage(text, isSuccess = false) {
+    els.authMessage.textContent = text;
+    els.authMessage.classList.remove('hidden', 'success');
+    if (isSuccess) els.authMessage.classList.add('success');
+  }
+
+  function clearAuthMessage() {
+    els.authMessage.textContent = '';
+    els.authMessage.classList.add('hidden');
+    els.authMessage.classList.remove('success');
+  }
+
+  function setAuthMode(mode) {
+    state.authMode = mode;
+    clearAuthMessage();
+
+    els.authTabs.classList.toggle('hidden', mode === 'reset');
+    els.authTabBtns.forEach((btn) => {
+      const active = btn.dataset.authMode === mode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    els.authPasswordWrap.classList.toggle('hidden', mode === 'reset');
+    els.authPasswordConfirmWrap.classList.toggle('hidden', mode !== 'register');
+    els.authForgotBtn.classList.toggle('hidden', mode !== 'login');
+    els.authBackLoginBtn.classList.toggle('hidden', mode !== 'reset');
+
+    if (mode === 'login') {
+      els.authPassword.setAttribute('autocomplete', 'current-password');
+      els.authSubmitBtn.textContent = 'Zaloguj się';
+    } else if (mode === 'register') {
+      els.authPassword.setAttribute('autocomplete', 'new-password');
+      els.authSubmitBtn.textContent = 'Załóż konto';
+    } else {
+      els.authSubmitBtn.textContent = 'Wyślij link do resetu hasła';
+    }
+  }
+
+  async function handleAuthSubmit(e) {
+    e.preventDefault();
+    clearAuthMessage();
+
+    const email = els.authEmail.value.trim();
+    const password = els.authPassword.value;
+    const confirmPassword = els.authPasswordConfirm.value;
+
+    if (!email) {
+      showAuthMessage('Podaj adres e-mail.');
+      els.authEmail.focus();
+      return;
+    }
+
+    if (state.authMode !== 'reset' && password.length < 6) {
+      showAuthMessage('Hasło musi mieć co najmniej 6 znaków.');
+      els.authPassword.focus();
+      return;
+    }
+
+    if (state.authMode === 'register' && password !== confirmPassword) {
+      showAuthMessage('Podane hasła nie są takie same.');
+      els.authPasswordConfirm.focus();
+      return;
+    }
+
+    els.authSubmitBtn.disabled = true;
+    const originalLabel = els.authSubmitBtn.textContent;
+    els.authSubmitBtn.textContent = 'Chwileczkę...';
+
+    try {
+      if (state.authMode === 'login') {
+        await signInWithEmailAndPassword(auth, email, password);
+      } else if (state.authMode === 'register') {
+        await createUserWithEmailAndPassword(auth, email, password);
+      } else {
+        await sendPasswordResetEmail(auth, email);
+        showAuthMessage('Wysłaliśmy link do zmiany hasła na podany adres e-mail. Sprawdź skrzynkę (również folder Spam).', true);
+      }
+    } catch (err) {
+      console.error('Auth error:', err);
+      showAuthMessage(translateAuthError(err));
+    } finally {
+      els.authSubmitBtn.disabled = false;
+      els.authSubmitBtn.textContent = originalLabel;
+    }
+  }
+
+  async function migrateLegacyLocalEntriesIfAny(uid) {
+    const legacy = LegacyLocalStorage.load();
+    if (!legacy) return;
+
+    const toUpload = {};
+    Object.entries(legacy.entries).forEach(([k, entry]) => {
+      if (isEntryPopulated(entry) && !isEntryPopulated(data.entries[k])) {
+        data.entries[k] = entry;
+        toUpload[k] = entry;
+      }
+    });
+
+    let habitsChanged = false;
+    legacy.customHabits.forEach((h) => {
+      if (h && !data.customHabits.includes(h)) {
+        data.customHabits.push(h);
+        habitsChanged = true;
+      }
+    });
+
+    if (Object.keys(toUpload).length > 0 || habitsChanged) {
+      await CloudStore.saveMany(uid, toUpload, data.customHabits);
+      showToast('Przeniesiono wcześniejsze lokalne wpisy na Twoje konto');
+    }
+    LegacyLocalStorage.clear();
+  }
+
+  function initAuthObserver() {
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        state.currentUser = null;
+        data.entries = {};
+        data.customHabits = [...DEFAULT_HABITS];
+        els.authLoadingScreen.classList.add('hidden');
+        els.appShell.classList.add('hidden');
+        els.authScreen.classList.remove('hidden');
+        els.authPassword.value = '';
+        els.authPasswordConfirm.value = '';
+        setAuthMode('login');
+        return;
+      }
+
+      state.currentUser = user;
+      const email = user.email || 'Twoje konto';
+      els.accountEmail.textContent = email;
+      els.accountAvatar.textContent = email.charAt(0).toUpperCase();
+
+      els.authScreen.classList.add('hidden');
+      els.authLoadingScreen.classList.remove('hidden');
+
+      try {
+        setSyncStatus('syncing');
+        const cloud = await CloudStore.loadUserData(user.uid, DEFAULT_HABITS);
+        data.entries = cloud.entries;
+        data.customHabits = cloud.customHabits;
+        await migrateLegacyLocalEntriesIfAny(user.uid);
+        setSyncStatus('ok');
+      } catch (err) {
+        console.error('Błąd ładowania danych z Firestore:', err);
+        setSyncStatus('error');
+        showToast('Problem z pobraniem danych z chmury — sprawdź reguły Firestore lub połączenie.');
+      }
+
+      els.authLoadingScreen.classList.add('hidden');
+      els.appShell.classList.remove('hidden');
+      state.selectedDate = getTodayKey();
+      switchView('day');
+    });
+  }
+
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service worker registration failed:', err);
+        });
+      });
+    }
   }
 
   // =========================================================================
   // Init
   // =========================================================================
   bindEvents();
-  renderDayView();
-})();
+  setAuthMode('login');
+  initAuthObserver();
+  registerServiceWorker();
 
