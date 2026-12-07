@@ -1,0 +1,18 @@
+{
+  "name": "Habits40 — Codzienny dziennik nawyków",
+  "short_name": "Habits40",
+  "description": "Estetyczny dziennik codziennych nawyków z podziałem na dni, miesiące i lata.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#FAF6F0",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

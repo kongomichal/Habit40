@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Habits40 — Twój codzienny dziennik nawyków</title>
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#FAF6F0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Top Bar -->
+    <header class="mobile-header">
+      <button class="icon-btn" id="mobile-menu-btn" aria-label="Otwórz menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+      </button>
+      <div class="mobile-brand">
+        <span class="brand-name">Habits40</span>
+      </div>
+      <button class="btn-text-sm" id="mobile-today-btn">Dzisiaj</button>
+    </header>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <img src="icon.png" alt="Ikona Habits40" />
+          </div>
+          <div class="brand-text">
+            <h1 class="brand-name">Habits40</h1>
+            <p class="brand-subtitle">Codzienny dziennik nawyków</p>
+          </div>
+          <button class="icon-btn sidebar-close-btn" id="sidebar-close-btn" aria-label="Zamknij menu">✕</button>
+        </div>
+
+        <nav class="nav-menu" aria-label="Widoki aplikacji">
+          <button class="nav-item active" data-view="day">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            <span>Dzień</span>
+          </button>
+          <button class="nav-item" data-view="month">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span>Miesiąc</span>
+          </button>
+          <button class="nav-item" data-view="year">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+            <span>Rok</span>
+          </button>
+          <button class="nav-item" data-view="archive">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span>Archiwum lat</span>
+          </button>
+        </nav>
+
+        <!-- Mini Calendar -->
+        <section class="mini-cal-card" aria-label="Szybki kalendarz">
+          <div class="mini-cal-header">
+            <button class="icon-btn-sm" id="mini-prev-month" aria-label="Poprzedni miesiąc">‹</button>
+            <button class="mini-cal-title" id="mini-cal-title" title="Przejdź do widoku miesiąca"></button>
+            <button class="icon-btn-sm" id="mini-next-month" aria-label="Następny miesiąc">›</button>
+          </div>
+          <div class="mini-cal-weekdays">
+            <span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>Sb</span><span>Nd</span>
+          </div>
+          <div class="mini-cal-grid" id="mini-cal-grid"></div>
+        </section>
+
+        <!-- Gentle Stats -->
+        <section class="sidebar-stats" aria-label="Podsumowanie">
+          <div class="stat-pill">
+            <span class="stat-value" id="stat-month-count">0</span>
+            <span class="stat-label">W tym mies.</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-value" id="stat-streak">0</span>
+            <span class="stat-label">Dni z rzędu</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-value" id="stat-total-count">0</span>
+            <span class="stat-label">Wszystkie</span>
+          </div>
+        </section>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn-subtle full-width" id="open-backup-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Kopia zapasowa i dane</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- VIEW 1: DAY -->
+      <section class="view active" id="view-day" aria-label="Widok dnia">
+        <div class="view-container narrow">
+          <header class="day-nav-bar">
+            <div class="day-nav-controls">
+              <button class="circle-nav-btn" id="prev-day-btn" title="Poprzedni dzień" aria-label="Poprzedni dzień">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <div class="day-heading-group">
+                <div class="day-meta-row">
+                  <span class="day-badge" id="day-relative-badge">Dzisiaj</span>
+                  <span class="day-year-tag" id="day-year-tag">2026</span>
+                </div>
+                <h2 class="editorial-date" id="day-full-date">Poniedziałek, 7 grudnia</h2>
+              </div>
+              <button class="circle-nav-btn" id="next-day-btn" title="Następny dzień" aria-label="Następny dzień">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+            <div class="day-quick-actions">
+              <label class="date-jump-btn" title="Wybierz dowolną datę">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <span>Wybierz datę</span>
+                <input type="date" id="jump-date-input" aria-label="Wybierz dowolną datę" />
+              </label>
+              <button class="btn-outline-sm hidden" id="back-to-today-btn">Wróć do dzisiaj</button>
+            </div>
+          </header>
+
+          <p class="daily-quote" id="daily-quote"></p>
+
+          <!-- Main Daily Writing Card -->
+          <article class="journal-card">
+            <div class="journal-card-section">
+              <div class="section-header-row">
+                <label class="field-label" for="entry-text">Co dzisiaj zrobiłam?</label>
+                <span class="save-status" id="save-status">Gotowe do zapisu</span>
+              </div>
+              <textarea
+                id="entry-text"
+                class="journal-textarea"
+                rows="8"
+                placeholder="Zapisz swoje dzisiejsze kroki, małe zwycięstwa i chwile dla siebie — spacer, spokojna kawa, przeczytany rozdział, trening czy po prostu odpoczynek..."
+              ></textarea>
+            </div>
+
+            <div class="journal-card-divider"></div>
+
+            <!-- Optional Daily Gratitude / Highlight -->
+            <div class="journal-card-section">
+              <label class="field-label-sm" for="entry-highlight">Jedna dobra rzecz z dzisiaj <span class="optional-tag">(opcjonalnie)</span></label>
+              <input
+                type="text"
+                id="entry-highlight"
+                class="journal-input"
+                placeholder="Za co jestem sobie dziś wdzięczna lub co sprawiło mi przyjemność?"
+                maxlength="200"
+              />
+            </div>
+
+            <div class="journal-card-divider"></div>
+
+            <!-- Optional Mood -->
+            <div class="journal-card-section">
+              <span class="field-label-sm">Nastrój dnia <span class="optional-tag">(opcjonalnie)</span></span>
+              <div class="mood-selector" id="mood-selector" role="group" aria-label="Wybierz nastrój dnia"></div>
+            </div>
+
+            <div class="journal-card-divider"></div>
+
+            <!-- Optional Daily Habits -->
+            <div class="journal-card-section">
+              <div class="section-header-row">
+                <span class="field-label-sm">Moje nawyki dziś <span class="optional-tag">(kliknij, aby zaznaczyć)</span></span>
+                <button class="btn-link-sm" id="toggle-add-habit-btn" type="button">+ Dodaj własny nawyk</button>
+              </div>
+              <div class="habit-chips" id="habit-chips"></div>
+              <form class="add-habit-form hidden" id="add-habit-form">
+                <input type="text" id="new-habit-input" class="journal-input compact" placeholder="Np. Rozciąganie, Witaminy, Dziennik..." maxlength="32" />
+                <button type="submit" class="btn-primary-sm">Dodaj</button>
+                <button type="button" class="btn-subtle-sm" id="cancel-add-habit-btn">Anuluj</button>
+              </form>
+            </div>
+
+            <div class="journal-card-footer">
+              <span class="word-count" id="word-count">0 słów</span>
+              <div class="footer-actions">
+                <button class="btn-ghost-danger hidden" id="delete-entry-btn" type="button">Wyczyść wpis</button>
+                <button class="btn-primary" id="save-entry-btn" type="button">Zapisz wpis</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Recent Days Strip -->
+          <section class="recent-section" id="recent-section">
+            <div class="section-header-row">
+              <h3 class="section-title">Ostatnie zapisane dni</h3>
+              <button class="btn-link-sm" id="see-all-archive-btn" type="button">Zobacz całe archiwum →</button>
+            </div>
+            <div class="recent-cards" id="recent-cards"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEW 2: MONTH -->
+      <section class="view" id="view-month" aria-label="Widok miesiąca">
+        <div class="view-container">
+          <header class="view-header">
+            <div>
+              <p class="eyebrow">Kalendarz miesięczny</p>
+              <h2 class="view-title" id="month-view-title">Grudzień 2026</h2>
+            </div>
+            <div class="view-controls">
+              <button class="circle-nav-btn" id="month-prev-btn" aria-label="Poprzedni miesiąc">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <select id="month-select" class="select-pill" aria-label="Wybierz miesiąc"></select>
+              <select id="month-year-select" class="select-pill" aria-label="Wybierz rok"></select>
+              <button class="circle-nav-btn" id="month-next-btn" aria-label="Następny miesiąc">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+              <button class="btn-outline-sm" id="month-today-btn">Bieżący</button>
+            </div>
+          </header>
+
+          <div class="month-summary-bar" id="month-summary-bar"></div>
+
+          <div class="month-calendar-wrap">
+            <div class="month-weekdays">
+              <span><span class="weekday-full">Poniedziałek</span><span class="weekday-short">Pn</span></span>
+              <span><span class="weekday-full">Wtorek</span><span class="weekday-short">Wt</span></span>
+              <span><span class="weekday-full">Środa</span><span class="weekday-short">Śr</span></span>
+              <span><span class="weekday-full">Czwartek</span><span class="weekday-short">Cz</span></span>
+              <span><span class="weekday-full">Piątek</span><span class="weekday-short">Pt</span></span>
+              <span><span class="weekday-full">Sobota</span><span class="weekday-short">Sb</span></span>
+              <span><span class="weekday-full">Niedziela</span><span class="weekday-short">Nd</span></span>
+            </div>
+            <div class="month-grid" id="month-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: YEAR -->
+      <section class="view" id="view-year" aria-label="Widok roku">
+        <div class="view-container">
+          <header class="view-header">
+            <div>
+              <p class="eyebrow">Przegląd roczny</p>
+              <h2 class="view-title" id="year-view-title">Rok 2026</h2>
+            </div>
+            <div class="view-controls">
+              <button class="circle-nav-btn" id="year-prev-btn" aria-label="Poprzedni rok">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <select id="year-select" class="select-pill" aria-label="Wybierz rok"></select>
+              <button class="circle-nav-btn" id="year-next-btn" aria-label="Następny rok">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="year-pills-row" id="year-pills-row"></div>
+          <div class="year-stats-bar" id="year-stats-bar"></div>
+          <div class="year-months-grid" id="year-months-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ARCHIVE (Years -> Months -> Days) -->
+      <section class="view" id="view-archive" aria-label="Archiwum wpisów">
+        <div class="view-container narrow">
+          <header class="view-header archive-view-header">
+            <div>
+              <p class="eyebrow">Podróż w czasie</p>
+              <h2 class="view-title">Archiwum lat, miesięcy i dni</h2>
+            </div>
+            <div class="view-controls">
+              <button type="button" class="btn-outline-sm archive-edit-btn" id="archive-edit-btn" aria-pressed="false">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+                <span id="archive-edit-btn-label">Edytuj</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="archive-edit-banner hidden" id="archive-edit-banner" role="status">
+            <span>Tryb edycji — wybierz dzień, który chcesz trwale usunąć z archiwum.</span>
+          </div>
+
+          <div class="archive-toolbar">
+            <div class="search-box">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="search" id="archive-search" placeholder="Szukaj we wpisach (np. spacer, książka, odpoczynek)..." />
+            </div>
+            <div class="archive-filters">
+              <select id="archive-year-filter" class="select-pill" aria-label="Filtruj po roku">
+                <option value="all">Wszystkie lata</option>
+              </select>
+              <select id="archive-mood-filter" class="select-pill" aria-label="Filtruj po nastroju">
+                <option value="all">Każdy nastrój</option>
+              </select>
+              <select id="archive-habit-filter" class="select-pill" aria-label="Filtruj po nawyku">
+                <option value="all">Każdy nawyk</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="archive-tree" id="archive-tree"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-bottom-nav" aria-label="Nawigacja mobilna">
+      <button class="mobile-nav-item active" data-view="day" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+        <span>Dzień</span>
+      </button>
+      <button class="mobile-nav-item" data-view="month" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>Miesiąc</span>
+      </button>
+      <button class="mobile-nav-item" data-view="year" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+        <span>Rok</span>
+      </button>
+      <button class="mobile-nav-item" data-view="archive" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+        <span>Archiwum</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Backup & Data Modal -->
+  <div class="modal-overlay hidden" id="backup-modal" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="backup-modal-title">Kopia zapasowa i Twoje dane</h3>
+        <button class="icon-btn" id="close-backup-modal" aria-label="Zamknij okno">✕</button>
+      </div>
+      <p class="modal-desc">
+        Wszystkie Twoje wpisy są przechowywane prywatnie w przeglądarce na tym urządzeniu. Możesz w każdej chwili zapisać kopię zapasową do pliku lub wczytać ją później.
+      </p>
+
+      <div class="modal-actions-list">
+        <div class="modal-action-row">
+          <div>
+            <strong>Eksportuj kopię (JSON)</strong>
+            <p class="muted-sm">Pobierz wszystkie dni, miesiące i lata w jednym pliku.</p>
+          </div>
+          <button class="btn-outline-sm" id="export-data-btn" type="button">Pobierz plik</button>
+        </div>
+
+        <div class="modal-action-row">
+          <div>
+            <strong>Importuj kopię (JSON)</strong>
+            <p class="muted-sm">Przywróć zapisane wcześniej wpisy z pliku kopii.</p>
+          </div>
+          <label class="btn-outline-sm file-btn">
+            Wybierz plik
+            <input type="file" id="import-data-input" accept="application/json,.json" hidden />
+          </label>
+        </div>
+
+        <div class="modal-action-row">
+          <div>
+            <strong>Przykładowe wpisy (podgląd)</strong>
+            <p class="muted-sm">Dodaj kilka przykładowych dni z 2025 i 2026 roku, aby zobaczyć archiwum w akcji.</p>
+          </div>
+          <button class="btn-outline-sm" id="load-demo-btn" type="button">Załaduj przykłady</button>
+        </div>
+
+        <div class="modal-action-row danger-row">
+          <div>
+            <strong>Wyczyść wszystkie dane</strong>
+            <p class="muted-sm">Trwale usuwa wszystkie zapisane wpisy z tej przeglądarki.</p>
+          </div>
+          <button class="btn-ghost-danger" id="clear-all-btn" type="button">Usuń wszystko</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+
